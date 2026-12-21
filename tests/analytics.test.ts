@@ -98,11 +98,11 @@ describe('參考平面與其他分析', () => {
     expect(m).toBeGreaterThan(f);
   });
   it('有效球速隨延伸增加；打者反應時間 = 飛行時間 − 揮棒時間', () => {
-    const lo = analyze(setParam(defaultPitch(), 'extension', 5.5), simulate(setParam(defaultPitch(), 'extension', 5.5)), set);
+    const lo = analyze(setParam(defaultPitch(), 'extension', 6.4), simulate(setParam(defaultPitch(), 'extension', 6.4)), set);
     const hi = analyze(setParam(defaultPitch(), 'extension', 7), simulate(setParam(defaultPitch(), 'extension', 7)), set);
     expect(hi.effectiveSpeed).toBeGreaterThan(lo.effectiveSpeed);
     expect(hi.reactionTime).toBeCloseTo(hi.flightTime - set.swingDuration, 12);
-    // 5.5 ft 延伸 → 有效球速 = 出手球速（基準）
+    // 6.4 ft 延伸（基準）→ 有效球速 = 出手球速（基準）
     expect(lo.effectiveSpeed / MPH).toBeCloseTo(95, 1);
   });
   it('好球帶判定：中心、邊緣（球擦邊）、帶外', () => {

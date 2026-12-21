@@ -15,6 +15,7 @@ export interface PitchValidation {
   recErr: number; // 重建（以 release 為錨）的 plate 位置 − 記錄的 plate，m
   clipped: boolean;
   impliedEff: number;
+  axisDiff: number; // 度：CSV 回報的 spin_axis − 由實測 Magnus 加速度反推的軸向（−180..180）
 }
 
 export interface ValidationSummary {
@@ -30,7 +31,8 @@ export interface ValidationSummary {
   recMedian: number;
   clippedFraction: number;
   perPitch: PitchValidation[];
-  byType: Record<string, { n: number; rms: number }>;
+  byType: Record<string, { n: number; rms: number; axisAbs: number }>;
+  axis: 'reported' | 'implied';
 }
 
 const q = (sorted: number[], p: number) => sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : NaN;
@@ -43,7 +45,7 @@ const q = (sorted: number[], p: number) => sorted.length ? sorted[Math.min(sorte
  * 因有效旋轉來自同一筆加速度，這是「模型封閉性」檢驗（阻力、重力、積分、座標與單位是否自洽），
  * 而非對 C_L 係數的獨立檢驗；C_L 的健全性可看「隱含有效旋轉 > 100%」的比例。
  */
-export function validateAgainstStatcast(rows: StatcastPitch[], base: PitchParams = defaultPitch(), opts: { dt?: number; max?: number } = {}): ValidationSummary {
+export function validateAgainstStatcast(rows: StatcastPitch[], base: PitchParams = defaultPitch(), opts: { dt?: number; max?: number; axis?: 'reported' | 'implied' } = {}): ValidationSummary {
   const per: PitchValidation[] = [];
   let skipped = 0;
   const use = rows.slice(0, opts.max ?? rows.length);
@@ -51,7 +53,7 @@ export function validateAgainstStatcast(rows: StatcastPitch[], base: PitchParams
     if (!hasReconstructionData(r) || r.plate_x === null || r.plate_z === null || r.p_throws === '' || r.release_spin_rate === null) { skipped++; continue; }
     try {
       const yPlane = recordedPlateY(r.year);
-      const p = paramsFromRow(r, base);
+      const p = paramsFromRow(r, base, 'release', { axis: opts.axis });
       const tr = simulate(p, { dt: opts.dt ?? 0.001, yPlane });
       const e = tr.samples[tr.samples.length - 1];
       const ex = e.p[0] - r.plate_x * 0.3048;
@@ -64,6 +66,7 @@ export function validateAgainstStatcast(rows: StatcastPitch[], base: PitchParams
         errX: ex, errZ: ez, err3: Math.hypot(ex, ez),
         recErr: Math.hypot(re.p[0] - r.plate_x * 0.3048, re.p[2] - r.plate_z * 0.3048),
         clipped: imp.clipped, impliedEff: imp.rawEfficiency,
+        axisDiff: r.spin_axis === null ? NaN : ((r.spin_axis - imp.impliedAxisDeg + 540) % 360) - 180,
       });
     } catch {
       skipped++;
@@ -74,11 +77,12 @@ export function validateAgainstStatcast(rows: StatcastPitch[], base: PitchParams
   const rms = (a: number[]) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / (a.length || 1));
   const byType: ValidationSummary['byType'] = {};
   for (const x of per) {
-    const b = (byType[x.label || '?'] ??= { n: 0, rms: 0 });
+    const b = (byType[x.label || '?'] ??= { n: 0, rms: 0, axisAbs: 0 });
     b.n++;
     b.rms += x.err3 * x.err3;
+    b.axisAbs += Number.isFinite(x.axisDiff) ? Math.abs(x.axisDiff) : 0;
   }
-  for (const k of Object.keys(byType)) byType[k].rms = Math.sqrt(byType[k].rms / byType[k].n);
+  for (const k of Object.keys(byType)) { byType[k].rms = Math.sqrt(byType[k].rms / byType[k].n); byType[k].axisAbs /= byType[k].n; }
   return {
     n: per.length, skipped,
     meanErrX: per.reduce((s, x) => s + x.errX, 0) / (per.length || 1),
@@ -86,7 +90,7 @@ export function validateAgainstStatcast(rows: StatcastPitch[], base: PitchParams
     rms: rms(errs), median: q(errs, 0.5), p95: q(errs, 0.95), max: errs[errs.length - 1] ?? NaN,
     recRms: rms(rec), recMedian: q(rec, 0.5),
     clippedFraction: per.filter((x) => x.clipped).length / (per.length || 1),
-    perPitch: per, byType,
+    perPitch: per, byType, axis: opts.axis ?? 'reported',
   };
 }
 

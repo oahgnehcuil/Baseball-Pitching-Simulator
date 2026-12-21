@@ -19,6 +19,7 @@ export function StatcastTab() {
   const [q, setQ] = useState('');
   const [maxVal, setMaxVal] = useState(300);
   const [busy, setBusy] = useState(false);
+  const [axisSrc, setAxisSrc] = useState<'reported' | 'implied'>('reported');
 
   const load = (text: string, name: string, synthetic = false) => {
     try {
@@ -35,7 +36,7 @@ export function StatcastTab() {
   const runValidation = () => {
     setBusy(true);
     setTimeout(() => {
-      try { setSc({ validation: validateAgainstStatcast(sc.pitches, active.params, { max: maxVal }) }); } catch (e) { setErr((e as Error).message); }
+      try { setSc({ validation: validateAgainstStatcast(sc.pitches, active.params, { max: maxVal, axis: axisSrc }) }); } catch (e) { setErr((e as Error).message); }
       setBusy(false);
     }, 20);
   };
@@ -105,6 +106,7 @@ export function StatcastTab() {
           <h4>以真實資料驗證物理模型</h4>
           <div className="toolbar">
             <label>最多驗證 <NumberInput value={maxVal} step={50} width={64} onCommit={(x) => setMaxVal(Math.max(1, Math.round(x)))} /> 筆</label>
+            <label>旋轉軸來源 <Segmented value={axisSrc} onChange={setAxisSrc} options={[{ id: 'reported', label: 'CSV 回報', title: '使用 spin_axis' }, { id: 'implied', label: '由加速度反推', title: '以實測 Magnus 加速度方向反推軸向；可吸收 SSW 等無法由旋轉軸解釋的作用' }]} /></label>
             <button className="primary" onClick={runValidation} disabled={busy || !r.usableReconstruction}>{busy ? '計算中…' : '執行驗證'}</button>
             <span className="muted">以 RK4 從每球的出手條件積分到該球 plate 的參考面，與 CSV 記錄的 plate_x / plate_z 比較。有效旋轉為由該球實測加速度反推的「模型隱含值」。</span>
           </div>
@@ -120,9 +122,10 @@ export function StatcastTab() {
                 <div className="metric" title="隱含有效旋轉 > 100% 的比例；偏高代表升力模型低估"><span className="m-label">隱含有效旋轉 &gt; 100%</span><span className="m-value">{(v.clippedFraction * 100).toFixed(1)}<small>%</small></span></div>
               </div>
               <PlotlyChart height={240} filename="validation-error-hist" title="進壘位置誤差分佈（in）"
-                data={[{ type: 'histogram', x: v.perPitch.map((x) => x.err3 / IN), marker: { color: '#4cc9f0' }, nbinsx: 30 }]} layout={{ xaxis: { title: '模擬 − 記錄（in，平面內距離）' }, yaxis: { title: '球數' } }} />
-              <table className="grid slim"><thead><tr><th>球種</th><th>n</th><th>RMS in</th></tr></thead><tbody>
-                {Object.entries(v.byType).map(([k, b]) => <tr key={k}><td>{k}</td><td>{b.n}</td><td>{(b.rms / IN).toFixed(2)}</td></tr>)}</tbody></table>
+                data={[histogram(v.perPitch.map((x) => x.err3 / IN))]} layout={{ xaxis: { title: '模擬 − 記錄（in，平面內距離）' }, yaxis: { title: '球數' } }} />
+              <p className="note">旋轉軸來源：{v.axis === 'reported' ? 'CSV 的 spin_axis' : '由實測加速度方向反推'}。若「回報軸」誤差遠大於「由加速度反推」，代表該類球的實際運動含有旋轉軸無法解釋的成分（如接縫位移尾流 SSW）。</p>
+              <table className="grid slim"><thead><tr><th>球種</th><th>n</th><th>RMS in</th><th>|回報軸 − 隱含軸| °</th></tr></thead><tbody>
+                {Object.entries(v.byType).map(([k, b]) => <tr key={k}><td>{k}</td><td>{b.n}</td><td>{(b.rms / IN).toFixed(2)}</td><td>{b.axisAbs.toFixed(1)}</td></tr>)}</tbody></table>
             </div>
           )}
         </div>
@@ -142,4 +145,13 @@ function Row({ p, add }: { p: StatcastPitch; add: (p: StatcastPitch, as: 'physic
       <td className="nowrap"><button className="mini" onClick={() => add(p, 'physics')} disabled={p.release_pos_x === null}>物理</button> <button className="mini" onClick={() => add(p, 'statcast')} disabled={!ok}>重建</button></td>
     </tr>
   );
+}
+
+/** 手動分箱的長條圖（plotly basic 版本不含 histogram trace） */
+function histogram(vals: number[], bins = 30) {
+  const max = Math.max(1e-6, ...vals);
+  const w = max / bins;
+  const counts = new Array(bins).fill(0);
+  for (const v of vals) counts[Math.min(bins - 1, Math.floor(v / w))]++;
+  return { type: 'bar', x: counts.map((_, i) => (i + 0.5) * w), y: counts, width: w * 0.95, marker: { color: '#4cc9f0' }, hovertemplate: '%{x:.2f} in：%{y} 球<extra></extra>' };
 }

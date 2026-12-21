@@ -21,7 +21,7 @@ export function MovementTab() {
       for (const t of types) {
         const sel = pts.filter((p) => (p.pitch_type || '?') === t);
         traces.push({
-          type: 'scattergl', mode: 'markers', name: `CSV ${t}`, x: sel.map((p) => p.pfx_x! * 12 * (armSide ? (p.p_throws === 'R' ? -1 : 1) : 1)), y: sel.map((p) => p.pfx_z! * 12),
+          type: 'scatter', mode: 'markers', name: `CSV ${t}`, x: sel.map((p) => p.pfx_x! * 12 * (armSide ? (p.p_throws === 'R' ? -1 : 1) : 1)), y: sel.map((p) => p.pfx_z! * 12),
           marker: { size: 5, opacity: 0.45 }, hovertemplate: `${t}<br>HB %{x:.1f} in<br>IVB %{y:.1f} in<extra>Savant pfx</extra>`,
         });
       }

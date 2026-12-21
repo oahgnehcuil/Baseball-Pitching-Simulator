@@ -150,7 +150,12 @@ export function impliedSpin(p: StatcastPitch, base: PitchParams = defaultPitch()
  * 把一列 Statcast 轉成物理模擬的初始條件：出手點、出手速度向量（由二次軌跡外推到出手點）、
  * 轉速、旋轉軸與（模型隱含的）有效旋轉。不需要 Savant 的 active_spin 欄位。
  */
-export function paramsFromRow(p: StatcastPitch, base: PitchParams = defaultPitch(), anchor: Anchor = 'release'): PitchParams {
+export interface ParamsFromRowOptions {
+  /** 'reported'：使用 CSV 的 spin_axis；'implied'：使用由實測 Magnus 加速度方向反推的軸向（可吸收 SSW 等無法由旋轉軸解釋的作用） */
+  axis?: 'reported' | 'implied';
+}
+
+export function paramsFromRow(p: StatcastPitch, base: PitchParams = defaultPitch(), anchor: Anchor = 'release', opts: ParamsFromRowOptions = {}): PitchParams {
   if (p.p_throws === '' || p.release_pos_x === null || p.release_pos_z === null) throw new Error('缺少 p_throws 或出手點，無法建立投球參數');
   const q = hasReconstructionData(p) ? quadraticFromRow(p, anchor) : null;
   let speed: number;
@@ -175,7 +180,7 @@ export function paramsFromRow(p: StatcastPitch, base: PitchParams = defaultPitch
     hand: p.p_throws,
     speed,
     spinRate: (p.release_spin_rate ?? 0) * RPM,
-    spinAxis: p.spin_axis ?? 180,
+    spinAxis: opts.axis === 'implied' && imp ? imp.impliedAxisDeg : p.spin_axis ?? 180,
     gyroAngle: Math.acos(eff) / DEG * (p.p_throws === 'L' ? -1 : 1),
     extension: ext,
     releaseHeight: p.release_pos_z * FT,

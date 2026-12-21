@@ -26,4 +26,4 @@ export const BALL_DIAMETER = 2.9 * IN; // m（周長 9.1 in）
 
 /** 打者揮棒/反應模型的預設值 */
 export const DEFAULT_SWING_DURATION = 0.15; // s
-export const REFERENCE_EXTENSION = 5.5 * FT; // 計算 Effective Velocity 時的基準延伸
+export const REFERENCE_EXTENSION = 6.4 * FT; // Effective Velocity 基準延伸（以 2025-06-14 單日 Savant effective_speed 反推擬合約 6.41 ft）
