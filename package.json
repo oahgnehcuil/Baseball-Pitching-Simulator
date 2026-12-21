@@ -20,6 +20,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "@types/plotly.js": "^3.0.16",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
