@@ -137,3 +137,37 @@ table.slim td, table.slim th { padding: 2px 8px; } .nowrap { white-space: nowrap
   .left { max-height: 70vh; } .center { height: 75vh; } .brand small { display: none; }
   .topbar { height: auto; padding: 8px 10px; flex-wrap: wrap; }
 }
+
+/* ---------- Pitch Tunneling 共軌分析 ---------- */
+.pitch-list { display: flex; flex-direction: column; gap: 3px; }
+.pitch-row { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; background: var(--bg-input); }
+.pitch-row.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg-input)); }
+.pitch-row .pname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pitch-row input[type='color'] { width: 22px; height: 22px; padding: 0; border: none; background: none; }
+.pitch-row button { padding: 0 6px; font-size: 12px; }
+.pitch-row .badge { margin-left: 0; border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.legend-btn { background: transparent; border: none; padding: 0 2px; font-size: 11.5px; display: inline-flex; align-items: center; }
+.legend-btn.off { opacity: .4; text-decoration: line-through; }
+.lab-playback .scrub.short { flex: 0 1 140px; min-width: 90px; }
+.lab-playback .tunnel-ctl { display: inline-flex; align-items: center; gap: 4px; }
+.metric-table th, .metric-table td { text-align: left !important; white-space: normal !important; }
+.metric-table td:first-child { font-weight: 600; min-width: 220px; }
+.thr-edit { display: inline-flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.thr-item { display: inline-flex; gap: 2px; align-items: center; } .thr-item button { padding: 0 5px; }
+.file-btn { cursor: pointer; border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; background: var(--bg-elev); }
+.batter2d { padding: 4px 8px; } .batter2d svg { width: 100%; height: auto; background: var(--zone-bg); border: 1px solid var(--border); border-radius: 8px; }
+.b2d-frame { fill: none; stroke: var(--border); } .b2d-grid { stroke: var(--grid); stroke-width: .6; } .b2d-tick { fill: var(--muted); font-size: 9.5px; }
+.b2d-link { stroke: var(--text); stroke-width: 1; stroke-dasharray: 3 3; opacity: .8; }
+.b2d-info { display: flex; flex-direction: column; gap: 3px; font-size: 12px; margin-top: 4px; }
+.readout.live { margin: 6px 8px; display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
+.pane-sub { color: var(--muted); font-size: 11.5px; padding: 4px 8px 0; }
+.zone-svg { width: calc(100% - 16px); margin: 4px 8px; background: var(--zone-bg); border: 1px solid var(--border); border-radius: 8px; cursor: crosshair; }
+.zone-svg .zone-rect { fill: var(--zone-shadow); stroke: var(--text); stroke-width: 1.4; }
+.opt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .opt-grid h4, .opt-result h4 { margin: 6px 0; }
+.opt-result { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; }
+table.matrix td { text-align: center; min-width: 90px; } table.matrix td.diag { color: var(--muted); } table.matrix th { text-align: left; white-space: nowrap; }
+.lab-layout .zone-panel { display: block; }
+@media (max-width: 1280px) { .opt-grid { grid-template-columns: 1fr; } .lab-layout .right { flex-direction: column; } }
+.lab-layout .scene-legend { bottom: auto; top: 46px; left: 10px; max-width: calc(100% - 20px); }
+.lab-playback { row-gap: 4px; }

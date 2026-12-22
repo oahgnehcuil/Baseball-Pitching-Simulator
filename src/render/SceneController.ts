@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { sampleAt } from '../physics/analysis';
+import { resolveTimes, useCursor } from '../state/cursor';
+import { buildLabOverlay, type LabOverlayConfig, type LabOverlayHandle } from './labOverlay';
 import { PLATE_HALF_WIDTH } from '../physics/constants';
 import type { PitchParams, Trajectory } from '../physics/types';
 import { FT } from '../physics/units';
@@ -63,6 +65,9 @@ export class SceneController {
   private camGoal: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private lastView: ViewId | null = null;
   private zoneKey = '';
+  private labGroup = new THREE.Group();
+  private labHandle: LabOverlayHandle | null = null;
+  private lab: LabOverlayConfig | null = null;
   private activeParams: PitchParams | null = null;
   disposed = false;
 
@@ -71,7 +76,7 @@ export class SceneController {
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     host.appendChild(this.renderer.domElement);
     this.renderer.domElement.style.display = 'block';
-    this.scene.add(this.field.group, this.pitcher.group, this.zoneGroup);
+    this.scene.add(this.field.group, this.pitcher.group, this.zoneGroup, this.labGroup);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.12;
@@ -144,6 +149,23 @@ export class SceneController {
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(2 * hw, szTop - szBot), new THREE.MeshBasicMaterial({ color: 0x4cc9f0, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }));
     plane.position.set(0, (szTop + szBot) / 2, z);
     g.add(plane);
+  }
+
+  // ---------------- Pitch Tunneling 疊加層 ----------------
+  setLab(cfg: LabOverlayConfig | null) {
+    const prevEye = this.lab?.eye;
+    this.lab = cfg;
+    if (this.labHandle) { this.labGroup.remove(this.labHandle.group); this.labHandle.dispose(); this.labHandle = null; }
+    if (cfg) {
+      this.labHandle = buildLabOverlay(cfg);
+      this.labGroup.add(this.labHandle.group);
+      // 距離基準：播放長度以參考球為準；時間基準：以最慢的球為準
+      if (cfg.compareMode === 'distance') {
+        const ref = cfg.items.find((i) => i.id === cfg.refId) ?? cfg.items[0];
+        if (ref) usePlayback.getState().setDuration(Math.max(0.05, ref.traj.tFlight));
+      }
+      if (this.cfg && this.cfg.view === 'batter' && prevEye && prevEye.some((v, i) => v !== cfg.eye[i])) this.goView('batter', true);
+    }
   }
 
   // ---------------- 球路 ----------------
@@ -282,6 +304,14 @@ export class SceneController {
       side: [new THREE.Vector3(-30, 1.6, -9.2), new THREE.Vector3(0, 1.5, -9.2)],
       top: [new THREE.Vector3(0, 42, -9.0 + 0.6), new THREE.Vector3(0, 0, -9.0)],
     };
+    if (this.lab) {
+      // Tunneling 模式的打者視角：相機放在打者眼睛，看向共用出手點，視野收窄以便看清球的角度差異
+      const eye = toThree(this.lab.eye);
+      const look = this.lab.release ? toThree(this.lab.release) : new THREE.Vector3(0, 1.8, -17);
+      presets.batter = [eye, look];
+    }
+    const fov = this.lab && v === 'batter' ? 20 : 35;
+    if (this.camera.fov !== fov) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     const [pos, target] = presets[v];
     if (!animate) { this.camera.position.copy(pos); this.controls.target.copy(target); this.controls.update(); return; }
     this.camGoal = { pos, target };
@@ -310,10 +340,16 @@ export class SceneController {
 
     const L = this.cfg.layers;
     const ballR = (this.activeParams?.adv.diameter ?? 0.0737) / 2;
+    // 各球的取樣時間：一般 = min(t, 飛行時間)；Tunneling 模式依比較方式（時間／距離）與圖表游標同步
+    const vis = [...this.items.values()].filter((r) => r.item.visible);
+    const cursor = this.lab ? useCursor.getState().cursor : null;
+    const refIdx = Math.max(0, vis.findIndex((r) => r.item.id === this.lab?.refId));
+    const times = resolveTimes(vis.map((r) => r.item.traj), refIdx, this.lab?.compareMode ?? 'time', t, cursor);
+    const timeOf = new Map(vis.map((r, i) => [r, times[i]]));
     for (const r of this.items.values()) {
       if (!r.item.visible) continue;
       const tr = r.item.traj;
-      const tt = Math.min(t, tr.tFlight);
+      const tt = timeOf.get(r) ?? Math.min(t, tr.tFlight);
       const s = sampleAt(tr, tt);
       const pos = toThree(s.p);
       r.ball.group.position.copy(pos);
@@ -360,6 +396,7 @@ export class SceneController {
         a.visible = true;
       }
     }
+    this.labHandle?.update(this.camera, this.renderer.domElement.clientHeight);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -369,6 +406,7 @@ export class SceneController {
     this.ro.disconnect();
     for (const r of this.items.values()) r.dispose();
     this.controls.dispose();
+    this.labHandle?.dispose();
     this.pitcher.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();

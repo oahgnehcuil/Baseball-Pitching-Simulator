@@ -46,6 +46,7 @@ export function TunnelTab() {
         <label>參考球路 <select value={ref.entry.id} onChange={(e) => setRefId(e.target.value)}>{rows.map((r) => <option key={r.entry.id} value={r.entry.id}>{r.entry.name}</option>)}</select></label>
         <label>隧道門檻 <NumberInput value={thrIn} step={0.1} width={56} onCommit={(v) => setThrIn(Math.max(0.1, v))} /> in</label>
         <label>決策點距離本壘 <NumberInput value={decFt} step={0.1} width={60} onCommit={(v) => setDecFt(Math.max(1, v))} /> ft</label>
+        <span className="muted">完整的共用出手點、時間／距離雙基準、視角差、矩陣與最佳化請切換到上方「Pitch Tunneling 共軌分析」。</span>
         <span className="muted">隧道點 = 兩路徑（以相同 y 距離比較）最後一次間距仍 ≤ 門檻的位置；23.8 ft 為常被引用的決策距離（≈ 0.167 s），可自行調整。</span>
       </div>
       <div className="table-wrap">
